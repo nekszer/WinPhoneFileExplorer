@@ -4,9 +4,9 @@ Explorador de archivos local para **Windows** inspirado en el Explorador de Wind
 
 Construido con **Rust + Tauri 2 + Svelte 5 + TypeScript**, 100 % offline, sin telemetría ni cuentas.
 
-> **Estado:** v0.1 Windows (release candidate). Android está planificado para una fase posterior; el stack está preparado para agregarlo.
+> **Estado:** v0.1 Windows (release candidate) y **base inicial de Android** en desarrollo (ver [`docs/ANDROID.md`](docs/ANDROID.md)).
 
-[Licencia MIT](LICENSE) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Usar en lugar del Explorador de Windows](docs/REEMPLAZAR-EXPLORADOR.md) · [Pruebas en VM y rendimiento](docs/PRUEBAS-VM.md)
+[Licencia MIT](LICENSE) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Usar en lugar del Explorador de Windows](docs/REEMPLAZAR-EXPLORADOR.md) · [Pruebas en VM y rendimiento](docs/PRUEBAS-VM.md) · [Android](docs/ANDROID.md)
 
 ## Funcionalidad
 
@@ -20,7 +20,8 @@ Construido con **Rust + Tauri 2 + Svelte 5 + TypeScript**, 100 % offline, sin te
 - **Selección**: clic sencillo selecciona; doble clic (o `Enter`) abre carpetas/archivos. Selección múltiple con `Ctrl`/`Shift`, arrastre (marquee), modo Seleccionar y pulsación larga táctil.
 - **Paneles Detalles y Vista previa**: toggles en la fila superior derecha sobre el contenido; al fijar Detalles sin selección se muestran los datos de la carpeta actual. En escritorio; en Android el toque abre directamente.
 - **Miniaturas** JPEG de imágenes con caché en disco (LRU 200 MB).
-- **Búsqueda recursiva** por nombre con debounce, cancelación y límite de 500 resultados. También se puede empezar a escribir en una carpeta sin enfocar un campo (como el Explorador de Windows); `Escape` cierra la búsqueda.
+- **Búsqueda recursiva** por nombre con debounce, cancelación y límite de 500 resultados (botón Buscar).
+- **Selección incremental al escribir (type-ahead)**: sin enfocar ningún campo, escribe en una carpeta/archivo para seleccionar el elemento cuyo nombre coincide con el prefijo, como el Explorador de Windows. `Backspace` edita el prefijo y `Escape` lo limpia sin abrir el cuadro de búsqueda.
 - **Vista previa de archivos comprimidos e imágenes**: `.zip`, `.rar`, `.7z`, `.iso` e `.img` (ISO9660) se abren como una carpeta virtual, sin descomprimir, con breadcrumb, historial, pestañas y orden. Doble clic en un archivo interno extrae solo ese elemento a una carpeta temporal y lo abre con la app predeterminada. Botón "Abrir con app externa".
 - **Operaciones de archivos**: crear carpeta, renombrar (`F2`), eliminar con confirmación a la Papelera (`Delete`), copiar/cortar/pegar (`Ctrl+C/X/V`) con confirmación al mover, resolución de conflictos (Reemplazar / Conservar ambos / Omitir / Cancelar), progreso, cancelación y resumen de errores parciales.
 - **Ocultos** con ajuste global y acción Ocultar/Mostrar; **iconos personalizados** para unidades, ubicaciones de red y carpetas (iconos integrados o archivo `.ico`), persistidos en `%APPDATA%\com.wmexplorer.app\settings.json`.
@@ -35,8 +36,11 @@ Requisitos del sistema: **Windows 10 22H2+ o Windows 11 x64** con WebView2 Runti
 
 Descarga los binarios desde la sección **Releases** del repositorio:
 
-- **Instalador NSIS:** `wmexplorer_0.1.0_x64-setup.exe`
-- **Portable:** `wmexplorer.exe`
+- **Instalador NSIS (Windows):** `wmexplorer_0.1.0_x64-setup.exe`
+- **Portable (Windows):** `wmexplorer_0.1.0_x64-portable.exe`
+- **Android (preview arm64):** `wmexplorer_0.1.0_android-arm64-preview.apk` (firmado con clave de depuración para sideload; requiere activar "Instalar apps desconocidas")
+
+El workflow `.github/workflows/release.yml` compila y publica ambos artefactos al empujar un tag `v*` (o manualmente con `workflow_dispatch` para descargar los artifacts).
 
 También puedes compilarlo desde el código fuente.
 
@@ -61,6 +65,17 @@ Salidas de `npm run tauri:build`:
 
 - `target\release\wmexplorer.exe`
 - `target\release\bundle\nsis\wmexplorer_0.1.0_x64-setup.exe`
+
+### Android (base inicial)
+
+La primera base Android usa el mismo código Rust/Svelte con un proveedor `AndroidFs`, permiso **All files access** en Android 11+ y compilación con Tauri Mobile. Requiere JDK 17, Android SDK (platform 37, build-tools 37, NDK `27.2.12479018`) y los targets Rust Android:
+
+```powershell
+npx tauri android build --debug --apk --target x86_64 --ci   # emulador
+npx tauri android build --apk --target aarch64 --ci          # dispositivo arm64
+```
+
+Requisitos, estado y limitaciones actuales (abrir archivos con otra app y back del sistema están pendientes) en [`docs/ANDROID.md`](docs/ANDROID.md). El proyecto Android generado se versiona en `src-tauri/gen/android/`.
 
 ## Uso
 
@@ -123,7 +138,7 @@ Las contribuciones son bienvenidas. Lee [`CONTRIBUTING.md`](CONTRIBUTING.md) ant
 
 ## Limitaciones conocidas de v0.1
 
-- Solo Windows; Android pendiente.
+- Android: base inicial en desarrollo (ver `docs/ANDROID.md`); abrir archivos con otra app, back del sistema y pruebas en API 26/29/30+ están pendientes.
 - Miniaturas nativas solo para imágenes (videos/documentos muestran icono de tipo; en Lista y Detalles todos los archivos muestran solo icono).
 - Sin logs a archivo.
 - Las ubicaciones de red se agregan manualmente por ruta; no hay descubrimiento automático.

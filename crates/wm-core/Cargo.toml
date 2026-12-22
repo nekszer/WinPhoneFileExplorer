@@ -6,6 +6,8 @@ license.workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
 trash = "5.4.2"
 
 [dev-dependencies]

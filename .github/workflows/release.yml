@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows release and NSIS installer
+        run: npx tauri build
+
+      - name: Collect Windows artifacts
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          Copy-Item target/release/wmexplorer.exe "dist-release/wmexplorer_${version}_x64-portable.exe"
+          Copy-Item target/release/bundle/nsis/*.exe dist-release/
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wmexplorer-windows-x64
+          path: dist-release/*
+
+  android:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Rust with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Install Android NDK and SDK packages
+        shell: pwsh
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Android APK (release, arm64)
+        shell: pwsh
+        run: |
+          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          $env:ANDROID_HOME = $sdk
+          $env:ANDROID_SDK_ROOT = $sdk
+          $env:NDK_HOME = Join-Path $sdk 'ndk\27.2.12479018'
+          npx tauri android build --apk --target aarch64 --ci
+
+      - name: Sign and collect Android APK
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          $apk = Get-ChildItem src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk | Select-Object -First 1
+          if (-not $apk) { throw 'No se encontró el APK release sin firmar.' }
+          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          $buildTools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
+          $keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
+          if (!(Test-Path $keystore)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
+            keytool -genkeypair -v -keystore $keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          }
+          $out = "dist-release/wmexplorer_${version}_android-arm64-preview.apk"
+          & $apksigner sign --ks $keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $out $apk.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo firmar el APK.' }
+          & $apksigner verify $out
+          if ($LASTEXITCODE -ne 0) { throw 'La verificación de firma del APK falló.' }
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wmexplorer-android
+          path: dist-release/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          draft: false
+          prerelease: false

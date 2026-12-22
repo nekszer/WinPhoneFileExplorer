@@ -408,19 +408,31 @@
 
 <div
   class="file-area view-{viewMode}"
-  bind:this={viewportEl}
-  onscroll={handleScroll}
   onkeydown={handleAreaKeydown}
   oncontextmenu={handleContainerContextMenu}
-  onpointerdown={handleBgPointerDown}
-  onpointermove={handleBgPointerMove}
-  onpointerup={finishMarquee}
-  onpointercancel={finishMarquee}
   tabindex="0"
   role="listbox"
   aria-label={searchActive ? 'Resultados de búsqueda' : 'Archivos y carpetas'}
   aria-multiselectable="true"
 >
+  {#if layout === 'details' && !(loading && entries.length === 0) && !error && entries.length > 0}
+    <div class="details-header" role="row">
+      <button class="details-col col-name" onclick={() => onSortHeader('name')}>Nombre{sortArrow('name')}</button>
+      <button class="details-col col-date" onclick={() => onSortHeader('dateModified')}>Fecha de modificación{sortArrow('dateModified')}</button>
+      <button class="details-col col-type" onclick={() => onSortHeader('type')}>Tipo{sortArrow('type')}</button>
+      <button class="details-col col-size" onclick={() => onSortHeader('size')}>Tamaño{sortArrow('size')}</button>
+    </div>
+  {/if}
+
+  <div
+    class="file-scroll"
+    bind:this={viewportEl}
+    onscroll={handleScroll}
+    onpointerdown={handleBgPointerDown}
+    onpointermove={handleBgPointerMove}
+    onpointerup={finishMarquee}
+    onpointercancel={finishMarquee}
+  >
   {#if loading && entries.length === 0}
     <div class="state loading-state" role="status" aria-live="polite">
       <div class="skeleton-list">
@@ -474,15 +486,6 @@
   {:else}
     {#if searchActive && searchLoading}
       <div class="search-progress"><span class="search-progress-bar"></span></div>
-    {/if}
-
-    {#if layout === 'details'}
-      <div class="details-header" role="row">
-        <button class="details-col col-name" onclick={() => onSortHeader('name')}>Nombre{sortArrow('name')}</button>
-        <button class="details-col col-date" onclick={() => onSortHeader('dateModified')}>Fecha de modificación{sortArrow('dateModified')}</button>
-        <button class="details-col col-type" onclick={() => onSortHeader('type')}>Tipo{sortArrow('type')}</button>
-        <button class="details-col col-size" onclick={() => onSortHeader('size')}>Tamaño{sortArrow('size')}</button>
-      </div>
     {/if}
 
     <div class="virtual-space" style={`height:${rowCount * rowHeight}px`}>
@@ -684,6 +687,7 @@
       <div class="search-footer">Mostrando los primeros 500 resultados. Afina la búsqueda.</div>
     {/if}
   {/if}
+  </div>
 
   {#if marquee}
     <div class="selection-marquee" style={marqueeStyle()}></div>

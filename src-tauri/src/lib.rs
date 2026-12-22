@@ -24,10 +24,10 @@ use wm_core::ops::{
 };
 use wm_core::{CancelFlag, FileSystemProvider};
 use wm_platform::thumbnails::{icon_data_url, thumbnail_data_url};
-use wm_platform::WindowsFs;
+use wm_platform::PlatformFs;
 
 pub struct AppState {
-    pub fs: WindowsFs,
+    pub fs: PlatformFs,
     next_id: AtomicU64,
     cancels: Mutex<HashMap<u64, CancelFlag>>,
     conflicts: Mutex<HashMap<u64, Sender<ConflictReply>>>,
@@ -37,7 +37,7 @@ pub struct AppState {
 impl AppState {
     fn new() -> Self {
         Self {
-            fs: WindowsFs::new(),
+            fs: PlatformFs::new(),
             next_id: AtomicU64::new(1),
             cancels: Mutex::new(HashMap::new()),
             conflicts: Mutex::new(HashMap::new()),
@@ -334,7 +334,7 @@ async fn get_thumbnail(
 
 #[tauri::command]
 fn get_system_accent() -> String {
-    wm_platform::windows::system_accent_color()
+    wm_platform::system_accent_color()
 }
 
 /// Activa el efecto Acrylic de Windows para el estilo Fluent 2 (muestra el fondo de pantalla detrás).
@@ -418,7 +418,7 @@ fn set_entry_hidden(path: String, hidden: bool) -> Result<Entry, AppError> {
     if p.parent().is_none() {
         return Err(AppError::unsupported("No se puede ocultar una raíz."));
     }
-    wm_platform::windows::set_hidden_attribute(&p, hidden)?;
+    wm_platform::set_hidden_attribute(&p, hidden)?;
     // En sistemas tipo Unix el nombre puede cambiar al alternar el prefijo '.';
     // se devuelve la entrada actualizada o el camino original si no cambió.
     let final_path = if cfg!(windows) {

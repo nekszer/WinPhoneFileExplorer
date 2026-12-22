@@ -15,6 +15,7 @@ Gracias por tu interés en wmexplorer. Es un explorador de archivos local y offl
 - Rust estable con toolchain MSVC y Visual Studio Build Tools (carga de trabajo C++)
 - Windows SDK; en equipos sin SDK global, los scripts `scripts/winsdk-env.ps1` y `scripts/setup-winsdk.ps1` configuran un SDK NuGet local sin administrador
 - WebView2 Runtime (incluido en Windows 11; en Windows 10 puede requerir instalación)
+- Android (opcional, ver [`docs/ANDROID.md`](docs/ANDROID.md)): JDK 17, Android SDK platform 37 / build-tools 37 / NDK `27.2.12479018` y targets Rust Android
 
 ## Flujo de desarrollo
 
@@ -23,6 +24,7 @@ npm install
 npm run tauri:dev     # desarrollo
 npm run verify        # cargo fmt/clippy/test + svelte-check + vitest + build web
 npm run tauri:build   # release + instalador NSIS
+npx tauri android build --debug --apk --target x86_64 --ci   # APK Android (emulador)
 ```
 
 `npm run verify` debe pasar antes de enviar un pull request.

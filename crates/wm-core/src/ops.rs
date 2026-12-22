@@ -921,12 +921,21 @@ pub fn delete_entries(paths: &[PathBuf], to_trash: bool) -> crate::model::Delete
                 }
             }
             if to_trash {
-                trash::delete(&p).map_err(|e| {
-                    AppError::io(
-                        "No se pudo mover a la Papelera de reciclaje.",
-                        format!("{}: {}", p.display(), e),
-                    )
-                })
+                #[cfg(target_os = "android")]
+                {
+                    return Err(AppError::unsupported(
+                        "En Android la eliminación es permanente.",
+                    ));
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    trash::delete(&p).map_err(|e| {
+                        AppError::io(
+                            "No se pudo mover a la Papelera de reciclaje.",
+                            format!("{}: {}", p.display(), e),
+                        )
+                    })
+                }
             } else {
                 if meta.is_dir() && !meta.file_type().is_symlink() {
                     fs::remove_dir_all(&p).map_err(|e| AppError::from_io(&e, &p))

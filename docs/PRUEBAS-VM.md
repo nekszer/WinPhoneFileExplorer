@@ -36,7 +36,8 @@ Recursos sugeridos de VM: 2 vCPU, 4 GB RAM, disco SSD virtual, aceleración 3D a
 | 4 | Cambiar las 8 vistas con el botón Vista (clic) | Cicla modos; long-press/clic derecho abre opciones; Vista no incluye paneles |
 | 5 | Activar toggles Detalles / Vista previa | Panel lateral aparece/oculta; sin selección Detalles muestra la carpeta actual |
 | 6 | Clic sencillo vs doble clic | Clic solo selecciona; doble clic abre archivo/carpeta; en Lista y Detalles solo iconos |
-| 7 | Búsqueda al escribir | Escribir en carpeta abre búsqueda y agrega letras; Escape sale |
+| 7 | Selección al escribir (type-ahead) | Escribir en carpeta selecciona el elemento cuyo nombre coincide sin abrir búsqueda; Backspace edita, Escape limpia |
+| 7b | Búsqueda | El botón Buscar abre el campo y busca recursivamente; Escape sale |
 | 8 | Crear carpeta, renombrar, copiar, mover, pegar, eliminar | Confirmaciones y conflictos funcionan; eliminar va a Papelera |
 | 9 | Archivo comprimido (.zip/.rar/.7z/.iso) | Se abre como carpeta; doble clic en archivo interno extrae solo ese archivo |
 | 10 | Archivo de alto riesgo (.exe/.ps1 dentro y fuera de zip) | Aparece “¿Abrir archivo de riesgo?” y solo abre tras confirmar |

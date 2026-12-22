@@ -235,6 +235,8 @@
   let searchDebounce: ReturnType<typeof setTimeout> | null = null;
   let currentSearchId: number | null = null;
   let searchGeneration = 0;
+  let typeAheadBuffer = '';
+  let typeAheadTimer: ReturnType<typeof setTimeout> | null = null;
 
   let drawerOpen = $state(false);
   let menu = $state<{ x: number; y: number; title: string; items: MenuItem[] } | null>(null);
@@ -849,6 +851,7 @@
   }
 
   function clearSelectionState() {
+    resetTypeAhead();
     selection = new Set();
     selectionMode = false;
     anchorPath = null;
@@ -1122,28 +1125,63 @@
     resetNonce++;
   }
 
-  function beginSearch(initialQuery = '') {
+  function enterSearch() {
     if (location.kind !== 'folder') return;
     clearSelectionState();
     exitSearchInternal(false);
     searchActive = true;
     searchRoot = location.path;
-    searchQuery = initialQuery;
+    searchQuery = '';
     searchResults = [];
     searchDone = false;
     searchLoading = false;
     searchError = null;
     closeMenus();
-    if (initialQuery.trim()) onSearchInput(initialQuery);
-    tick().then(() => {
-      searchInputEl?.focus();
-      const len = searchInputEl?.value.length ?? 0;
-      searchInputEl?.setSelectionRange(len, len);
-    });
+    tick().then(() => searchInputEl?.focus());
   }
 
-  function enterSearch() {
-    beginSearch('');
+  // ---------------- Selección incremental al escribir (type-ahead) ----------------
+
+  function normalizeTypeAheadText(value: string): string {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  function resetTypeAhead() {
+    typeAheadBuffer = '';
+    if (typeAheadTimer) {
+      clearTimeout(typeAheadTimer);
+      typeAheadTimer = null;
+    }
+  }
+
+  function scheduleTypeAheadReset() {
+    if (typeAheadTimer) clearTimeout(typeAheadTimer);
+    typeAheadTimer = setTimeout(() => {
+      typeAheadBuffer = '';
+      typeAheadTimer = null;
+    }, 1200);
+  }
+
+  function applyTypeAhead(buffer: string) {
+    const needle = normalizeTypeAheadText(buffer);
+    if (!needle) return;
+    const list = displayedEntries;
+    const idx = list.findIndex((e) => normalizeTypeAheadText(e.name).startsWith(needle));
+    if (idx >= 0) {
+      selection = new Set([list[idx].path]);
+      anchorPath = list[idx].path;
+      activeIndex = idx;
+      closeMenus();
+    }
+  }
+
+  function handleTypeAhead(key: string) {
+    typeAheadBuffer += key;
+    scheduleTypeAheadReset();
+    applyTypeAhead(typeAheadBuffer);
   }
 
   function onSearchInput(value: string) {
@@ -1280,6 +1318,7 @@
 
   function handleActivate(entry: Entry, index: number, event: MouseEvent | PointerEvent) {
     activeIndex = index;
+    resetTypeAhead();
     clearMenusOnly();
     if (selectionMode) {
       toggleSelection(entry.path);
@@ -2507,30 +2546,29 @@
       }
       return;
     }
-    // Búsqueda al escribir como el Explorador de Windows: sin enfocar un input primero.
+    // Selección incremental al escribir (como el Explorador de Windows), sin abrir búsqueda.
     if (
       !ctrl &&
       !e.altKey &&
       !e.isComposing &&
       e.key.length === 1 &&
       e.key !== ' ' &&
-      location.kind === 'folder' &&
+      !searchActive &&
+      !selectionMode &&
+      (location.kind === 'folder' || location.kind === 'archive') &&
+      displayedEntries.length > 0 &&
       !document.querySelector('.command-bar.open')
     ) {
       e.preventDefault();
-      if (!searchActive) {
-        beginSearch(e.key);
-      } else {
-        onSearchInput(searchQuery + e.key);
-        tick().then(() => {
-          searchInputEl?.focus();
-          const len = searchInputEl?.value.length ?? 0;
-          searchInputEl?.setSelectionRange(len, len);
-        });
-      }
+      handleTypeAhead(e.key);
       return;
     }
     if (e.key === ' ') {
+      if (!ctrl && !e.altKey && typeAheadBuffer) {
+        e.preventDefault();
+        handleTypeAhead(' ');
+        return;
+      }
       if (activeIndex >= 0 && activeIndex < displayedEntries.length) {
         e.preventDefault();
         const entry = displayedEntries[activeIndex];
@@ -2540,6 +2578,10 @@
       return;
     }
     if (e.key === 'Escape') {
+      if (typeAheadBuffer) {
+        resetTypeAhead();
+        return;
+      }
       if (editingPath) cancelEditPath();
       else if (selectionMode) exitSelectionMode();
       else if (searchActive) exitSearch();
@@ -2547,7 +2589,25 @@
       else if (selection.size > 0) clearSelectionState();
       return;
     }
-    if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowLeft')) {
+    if (e.key === 'Backspace') {
+      if (typeAheadBuffer) {
+        e.preventDefault();
+        typeAheadBuffer = typeAheadBuffer.slice(0, -1);
+        if (typeAheadBuffer) {
+          scheduleTypeAheadReset();
+          applyTypeAhead(typeAheadBuffer);
+        } else {
+          resetTypeAhead();
+        }
+        return;
+      }
+      if (location.kind === 'folder' || location.kind === 'settings' || location.kind === 'archive') {
+        e.preventDefault();
+        goBack();
+      }
+      return;
+    }
+    if (e.altKey && e.key === 'ArrowLeft') {
       if (location.kind === 'folder' || location.kind === 'settings' || location.kind === 'archive') {
         e.preventDefault();
         goBack();
@@ -2634,6 +2694,7 @@
       if (toastTimer) clearTimeout(toastTimer);
       if (pathSuggestDebounce) clearTimeout(pathSuggestDebounce);
       if (searchDebounce) clearTimeout(searchDebounce);
+      if (typeAheadTimer) clearTimeout(typeAheadTimer);
       stopListing();
       stopSearchInternal();
       if (job) api.cancelOperation(job.id).catch(() => {});

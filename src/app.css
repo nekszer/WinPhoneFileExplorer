@@ -690,14 +690,29 @@ button {
 .file-area {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   outline: none;
   position: relative;
 }
 
 .file-area:focus-visible {
   outline: none;
+}
+
+.file-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  outline: none;
+}
+
+/* En Detalles la cabecera queda fuera del área de scroll y las columnas se alinean con el gutter. */
+.file-area.view-details .file-scroll {
+  scrollbar-gutter: stable;
 }
 
 .virtual-space {
@@ -1891,14 +1906,13 @@ button {
 /* ---------- Vistas adicionales ---------- */
 
 .details-header {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+  flex: 0 0 32px;
   display: grid;
   grid-template-columns: minmax(160px, 1fr) 150px 140px 100px;
   align-items: center;
   height: 32px;
-  padding: 0 20px;
+  /* 20px de padding izquierdo + 10px extra a la derecha por el gutter del scrollbar. */
+  padding: 0 30px 0 20px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   font-size: 12px;

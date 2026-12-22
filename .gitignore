@@ -2,7 +2,7 @@ node_modules/
 dist/
 target/
 .vite/
-src-tauri/gen/
+src-tauri/gen/schemas/
 *.log
 *.local
 .DS_Store

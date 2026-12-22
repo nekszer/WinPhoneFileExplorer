@@ -4,8 +4,13 @@ $ErrorActionPreference = 'Stop'
 $msvcCandidates = @(
   'D:\Program Files\Visual Studio\2022\VC\Tools\MSVC',
   'C:\Program Files\Visual Studio\2022\VC\Tools\MSVC',
-  'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC',
-  'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC'
+  'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC',
+  'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC',
+  'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC',
+  'C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC',
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC',
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\VC\Tools\MSVC',
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC'
 )
 $msvcRoot = $null
 foreach ($base in $msvcCandidates) {
