@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+.vite/
+src-tauri/gen/
+*.log
+*.local
+.DS_Store
+Thumbs.db
+
+# Internal harness/specs (not part of the public source repository)
+AGENTS.md
+docs/spec/
+docs/GITHUB.md
