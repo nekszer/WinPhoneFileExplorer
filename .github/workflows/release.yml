@@ -45,7 +45,7 @@ jobs:
           path: dist-release/*
 
   android:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -70,42 +70,36 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Install Android NDK and SDK packages
-        shell: pwsh
-        run: |
-          sdkmanager "ndk;27.2.12479018" "platforms;android-37.0" "build-tools;37.0.0"
+        run: sdkmanager "ndk;27.2.12479018" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Install dependencies
         run: npm ci
 
       - name: Build Android APK (release, arm64)
-        shell: pwsh
-        run: |
-          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
-          $env:ANDROID_HOME = $sdk
-          $env:ANDROID_SDK_ROOT = $sdk
-          $env:NDK_HOME = Join-Path $sdk 'ndk\27.2.12479018'
-          npx tauri android build --apk --target aarch64 --ci
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: npx tauri android build --apk --target aarch64 --ci
 
       - name: Sign and collect Android APK
-        shell: pwsh
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
         run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
-          $apk = Get-ChildItem src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk | Select-Object -First 1
-          if (-not $apk) { throw 'No se encontró el APK release sin firmar.' }
-          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
-          $buildTools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory | Sort-Object Name -Descending | Select-Object -First 1
-          $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
-          $keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
-          if (!(Test-Path $keystore)) {
-            New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
-            keytool -genkeypair -v -keystore $keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          }
-          $out = "dist-release/wmexplorer_${version}_android-arm64-preview.apk"
-          & $apksigner sign --ks $keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $out $apk.FullName
-          if ($LASTEXITCODE -ne 0) { throw 'No se pudo firmar el APK.' }
-          & $apksigner verify $out
-          if ($LASTEXITCODE -ne 0) { throw 'La verificación de firma del APK falló.' }
+          set -euo pipefail
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p dist-release
+          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk | head -n 1)
+          test -n "$apk"
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          apksigner="$build_tools/apksigner"
+          keystore="$HOME/.android/debug.keystore"
+          if [ ! -f "$keystore" ]; then
+            mkdir -p "$(dirname "$keystore")"
+            keytool -genkeypair -v -keystore "$keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          out="dist-release/wmexplorer_${version}_android-arm64-preview.apk"
+          "$apksigner" sign --ks "$keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out "$out" "$apk"
+          "$apksigner" verify "$out"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
