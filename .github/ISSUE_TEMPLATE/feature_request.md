@@ -13,7 +13,7 @@ Describe el comportamiento deseado.
 **Alcance**
 - ¿Aplica a Windows, Android o ambos?
 - ¿Respeta el enfoque offline/sin telemetría?
-- ¿Mapea a algún FR/NFR/AC de `docs/spec/03-requirements.md`?
+- ¿Encaja con el alcance y las limitaciones descritas en el README?
 
 **Alternativas consideradas**
 Opcional.
